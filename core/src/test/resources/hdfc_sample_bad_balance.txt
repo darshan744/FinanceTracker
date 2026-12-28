@@ -1,0 +1,3 @@
+Date,Narration,Value Dat,Debit Amount,Credit Amount,Chq/Ref Number,Closing Balance
+01/12/26,UPI-CAFE-cafe@okaxis-UTIB0000111-8001,01/12/26,100.00,,REF8001,900.00
+02/12/26,UPI-BAKERY-bakery@okaxis-UTIB0000111-8002,02/12/26,50.00,,REF8002,840.00
