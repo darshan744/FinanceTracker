@@ -25,13 +25,55 @@ samples/real/
 !core/src/test/resources/**/*.csv
 !docs/**/*.txt
 
-# Explicitly ignore common HDFC download naming patterns even inside nested folders
-*AcctStatement*
-*Acct_Statement*
-*HDFC*Statement*
-*hdfc*statement*
-*Delimit*
-*OpTransactionHistory*
+# Explicitly ignore common HDFC download naming patterns (data files only)
+*AcctStatement*.txt
+*AcctStatement*.csv
+*AcctStatement*.tsv
+*AcctStatement*.xls
+*AcctStatement*.xlsx
+*AcctStatement*.pdf
+*Acct_Statement*.txt
+*Acct_Statement*.csv
+*Acct_Statement*.tsv
+*Acct_Statement*.xls
+*Acct_Statement*.xlsx
+*Acct_Statement*.pdf
+*HDFC*Statement*.txt
+*HDFC*Statement*.csv
+*HDFC*Statement*.tsv
+*HDFC*Statement*.xls
+*HDFC*Statement*.xlsx
+*HDFC*Statement*.pdf
+*hdfc*statement*.txt
+*hdfc*statement*.csv
+*hdfc*statement*.tsv
+*hdfc*statement*.xls
+*hdfc*statement*.xlsx
+*hdfc*statement*.pdf
+*Delimit*.txt
+*Delimit*.csv
+*Delimit*.tsv
+*Delimit*.xls
+*Delimit*.xlsx
+*Delimit*.pdf
+*OpTransactionHistory*.txt
+*OpTransactionHistory*.csv
+*OpTransactionHistory*.tsv
+*OpTransactionHistory*.xls
+*OpTransactionHistory*.xlsx
+*OpTransactionHistory*.pdf
+
+# Never ignore source or config files even if their name mentions statement formats
+!*.kt
+!*.kts
+!*.java
+!*.xml
+!*.gradle
+!*.toml
+!*.properties
+!*.yml
+!*.yaml
+!*.md
 
 # ---- Signing keys & secrets (NEVER commit these) ----
 *.jks
