@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'APK type to build (release requires signing secrets in repo settings)'
+        required: true
+        type: choice
+        default: debug
+        options:
+          - debug
+          - release
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Verify, build, and publish APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Determine build mode and optional signing
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BUILD_TYPE_INPUT: ${{ inputs.build_type }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            REQUESTED="$BUILD_TYPE_INPUT"
+          else
+            REQUESTED="release"
+          fi
+
+          HAS_ALL_SECRETS=true
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            HAS_ALL_SECRETS=false
+          fi
+
+          if [ "$REQUESTED" = "release" ] && [ "$HAS_ALL_SECRETS" = "true" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            {
+              echo "SIGNING_KEYSTORE_PATH=$KEYSTORE_FILE"
+              echo "SIGNING_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
+              echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "gradle_task=:app:assembleRelease" >> "$GITHUB_OUTPUT"
+            echo "apk_path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+            echo "build_label=release" >> "$GITHUB_OUTPUT"
+          elif [ "$REQUESTED" = "release" ] && [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::Release build selected, but one or more signing secrets are missing (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)."
+            exit 1
+          else
+            echo "::warning::Signing secrets not configured; falling back to unsigned debug APK so you can still test on your phone."
+            echo "gradle_task=:app:assembleDebug" >> "$GITHUB_OUTPUT"
+            echo "apk_path=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "build_label=debug" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run checks and build APK
+        run: gradle :core:test :app:lintDebug ${{ steps.mode.outputs.gradle_task }} --no-daemon --stacktrace
+
+      - name: Stage versioned APK
+        id: stage
+        env:
+          APK_PATH: ${{ steps.mode.outputs.apk_path }}
+          BUILD_LABEL: ${{ steps.mode.outputs.build_label }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          SAFE_REF=$(echo "$REF_NAME" | tr '/' '-')
+          OUT_NAME="FinanceTracker-${SAFE_REF}-${BUILD_LABEL}.apk"
+          cp "$APK_PATH" "dist/${OUT_NAME}"
+          echo "file=dist/${OUT_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: financetracker-apk-${{ steps.mode.outputs.build_label }}
+          path: ${{ steps.stage.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.stage.outputs.file }}
+          generate_release_notes: true
+
+      - name: Remove temporary signing keystore
+        if: always()
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+        run: rm -f "$KEYSTORE_FILE"
