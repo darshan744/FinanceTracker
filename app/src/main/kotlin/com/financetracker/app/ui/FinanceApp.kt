@@ -4,22 +4,21 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,10 +28,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,31 +39,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.financetracker.app.R
 import com.financetracker.app.data.db.AccountEntity
 import com.financetracker.app.data.db.AccountType
 import com.financetracker.app.data.db.ImportBatchEntity
-import com.financetracker.app.data.db.ImportBatchStatus
 import com.financetracker.app.data.db.TxnEntity
-import com.financetracker.core.model.Direction
-import com.financetracker.core.model.PaymentChannel
-import com.financetracker.core.util.MoneyFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.financetracker.app.ui.screens.CategoriesScreen
+import com.financetracker.app.ui.screens.MerchantsScreen
+import com.financetracker.app.ui.screens.MoreScreen
+import com.financetracker.app.ui.screens.ReviewScreen
+import com.financetracker.app.ui.screens.TransactionDetailSheet
+import com.financetracker.app.ui.screens.TransactionsScreen
 
-private enum class AppTab(val label: String) {
-    TRANSACTIONS("Transactions"),
-    IMPORTS("Imports"),
-    ACCOUNTS("Accounts"),
+private enum class AppTab(val label: String, val iconRes: Int) {
+    TRANSACTIONS("Transactions", R.drawable.ic_receipt),
+    REVIEW("Review", R.drawable.ic_inbox),
+    MERCHANTS("Merchants", R.drawable.ic_store),
+    MORE("More", R.drawable.ic_tune),
 }
-
-private val DATE_DISPLAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,10 +71,13 @@ fun FinanceApp(viewModel: FinanceViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.TRANSACTIONS) }
+    var showCategories by rememberSaveable { mutableStateOf(false) }
+
     var showAddAccountDialog by remember { mutableStateOf(false) }
     var pendingPickForAccountId by remember { mutableStateOf<Long?>(null) }
     var showImportAccountPicker by remember { mutableStateOf(false) }
     var pendingUndoBatch by remember { mutableStateOf<ImportBatchEntity?>(null) }
+    var editingTxn by remember { mutableStateOf<TxnEntity?>(null) }
 
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -87,6 +87,7 @@ fun FinanceApp(viewModel: FinanceViewModel) {
         if (uri != null && accountId != null) {
             viewModel.importFromUri(accountId, context.contentResolver, uri)
             selectedTab = AppTab.TRANSACTIONS
+            showCategories = false
         }
     }
 
@@ -107,13 +108,34 @@ fun FinanceApp(viewModel: FinanceViewModel) {
         }
     }
 
+    val topBarTitle = if (showCategories) "Categories" else when (selectedTab) {
+        AppTab.TRANSACTIONS -> "FinanceTracker"
+        AppTab.REVIEW -> "Review Queue"
+        AppTab.MERCHANTS -> "Merchants"
+        AppTab.MORE -> "More"
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("FinanceTracker") },
+                title = { Text(topBarTitle) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 actions = {
-                    TextButton(onClick = { startImportFlow() }, enabled = !uiState.isBusy) {
-                        Text("Import")
+                    if (!showCategories) {
+                        FilledTonalButton(
+                            onClick = { startImportFlow() },
+                            enabled = !uiState.isBusy,
+                            modifier = Modifier.padding(end = 12.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_add),
+                                contentDescription = null,
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Import")
+                        }
                     }
                 },
             )
@@ -122,10 +144,32 @@ fun FinanceApp(viewModel: FinanceViewModel) {
         bottomBar = {
             NavigationBar {
                 AppTab.entries.forEach { tab ->
+                    val badgeCount = if (tab == AppTab.REVIEW) uiState.reviewGroups.size else 0
                     NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        icon = { Text(tab.label.take(1), fontWeight = FontWeight.Bold) },
+                        selected = !showCategories && selectedTab == tab,
+                        onClick = {
+                            showCategories = false
+                            selectedTab = tab
+                        },
+                        icon = {
+                            if (badgeCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge { Text(if (badgeCount > 99) "99+" else badgeCount.toString()) }
+                                    }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(tab.iconRes),
+                                        contentDescription = tab.label,
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    painter = painterResource(tab.iconRes),
+                                    contentDescription = tab.label,
+                                )
+                            }
+                        },
                         label = { Text(tab.label) },
                     )
                 }
@@ -141,27 +185,73 @@ fun FinanceApp(viewModel: FinanceViewModel) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            when (selectedTab) {
-                AppTab.TRANSACTIONS -> TransactionsScreen(
-                    transactions = uiState.transactions,
-                    accounts = uiState.accounts,
-                    onImportClick = { startImportFlow() },
-                    onAddAccountClick = { showAddAccountDialog = true },
+            if (showCategories) {
+                CategoriesScreen(
+                    categories = uiState.categories,
+                    onBack = { showCategories = false },
+                    onCreateCategory = viewModel::createCategory,
+                    onUpdateCategory = viewModel::updateCategory,
+                    onDeleteCategory = viewModel::deleteCategory,
                 )
+            } else {
+                when (selectedTab) {
+                    AppTab.TRANSACTIONS -> TransactionsScreen(
+                        uiState = uiState,
+                        onTransactionClick = { txn -> editingTxn = txn },
+                        onImportClick = { startImportFlow() },
+                        onAddAccountClick = { showAddAccountDialog = true },
+                    )
 
-                AppTab.IMPORTS -> ImportsScreen(
-                    batches = uiState.batches,
-                    accounts = uiState.accounts,
-                    onImportClick = { startImportFlow() },
-                    onUndoClick = { batch -> pendingUndoBatch = batch },
-                )
+                    AppTab.REVIEW -> ReviewScreen(
+                        reviewGroups = uiState.reviewGroups,
+                        activeMerchants = uiState.activeMerchants,
+                        categories = uiState.categories,
+                        onPreviewRuleCount = viewModel::previewRuleCount,
+                        onAssignRule = viewModel::assignReviewGroup,
+                    )
 
-                AppTab.ACCOUNTS -> AccountsScreen(
-                    accounts = uiState.accounts,
-                    onAddAccountClick = { showAddAccountDialog = true },
-                )
+                    AppTab.MERCHANTS -> MerchantsScreen(
+                        uiState = uiState,
+                        onCreateMerchant = viewModel::createMerchant,
+                        onUpdateMerchant = viewModel::updateMerchant,
+                        onDeleteAlias = viewModel::deleteAlias,
+                        onMergeMerchants = viewModel::mergeMerchants,
+                        onUnmergeMerchant = viewModel::unmergeMerchant,
+                        onOpenCategories = { showCategories = true },
+                    )
+
+                    AppTab.MORE -> MoreScreen(
+                        uiState = uiState,
+                        onImportClick = { startImportFlow() },
+                        onAddAccountClick = { showAddAccountDialog = true },
+                        onOpenCategories = { showCategories = true },
+                        onUndoClick = { batch -> pendingUndoBatch = batch },
+                    )
+                }
             }
         }
+    }
+
+    val txnToEdit = editingTxn
+    if (txnToEdit != null) {
+        val currentTxn = uiState.transactions.firstOrNull { it.id == txnToEdit.id } ?: txnToEdit
+        TransactionDetailSheet(
+            txn = currentTxn,
+            initialSplits = uiState.splitsByTxnId[currentTxn.id].orEmpty(),
+            merchants = uiState.activeMerchants,
+            categories = uiState.categories,
+            onDismiss = { editingTxn = null },
+            onSave = { merchantId, markManual, notes, splits, onResult ->
+                viewModel.saveTransactionEdits(
+                    txnId = currentTxn.id,
+                    merchantId = merchantId,
+                    markMerchantManual = markManual,
+                    notes = notes,
+                    splits = splits,
+                    onResult = onResult,
+                )
+            },
+        )
     }
 
     if (showAddAccountDialog) {
@@ -195,11 +285,7 @@ fun FinanceApp(viewModel: FinanceViewModel) {
                 title = { Text("Add an account first") },
                 text = { Text("Create your HDFC bank account before importing the shared statement.") },
                 confirmButton = {
-                    Button(
-                        onClick = {
-                            showAddAccountDialog = true
-                        },
-                    ) {
+                    Button(onClick = { showAddAccountDialog = true }) {
                         Text("Add account")
                     }
                 },
@@ -217,6 +303,7 @@ fun FinanceApp(viewModel: FinanceViewModel) {
                 onSelect = { account ->
                     viewModel.importFromUri(account.id, context.contentResolver, sharedUri)
                     selectedTab = AppTab.TRANSACTIONS
+                    showCategories = false
                 },
             )
         }
@@ -249,247 +336,6 @@ fun FinanceApp(viewModel: FinanceViewModel) {
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun TransactionsScreen(
-    transactions: List<TxnEntity>,
-    accounts: List<AccountEntity>,
-    onImportClick: () -> Unit,
-    onAddAccountClick: () -> Unit,
-) {
-    val accountNames = remember(accounts) {
-        accounts.associate { it.id to it.nickname }
-    }
-
-    if (transactions.isEmpty()) {
-        EmptyState(
-            title = if (accounts.isEmpty()) "No bank account yet" else "No transactions yet",
-            subtitle = if (accounts.isEmpty()) {
-                "Add your HDFC bank account, then import a delimited statement."
-            } else {
-                "Import an HDFC delimited text statement or share one straight into FinanceTracker."
-            },
-            actionLabel = if (accounts.isEmpty()) "Add account" else "Import statement",
-            onAction = if (accounts.isEmpty()) onAddAccountClick else onImportClick,
-        )
-        return
-    }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item { Spacer(modifier = Modifier.height(6.dp)) }
-        items(items = transactions, key = { it.id }) { txn ->
-            TransactionCard(
-                txn = txn,
-                accountLabel = accountNames[txn.accountId].orEmpty(),
-            )
-        }
-        item { Spacer(modifier = Modifier.height(12.dp)) }
-    }
-}
-
-@Composable
-private fun TransactionCard(
-    txn: TxnEntity,
-    accountLabel: String,
-) {
-    val amountText = MoneyFormat.formatInrPaise(txn.amountPaise)
-    val signedAmount = if (txn.direction == Direction.DEBIT) "-$amountText" else "+$amountText"
-    val amountColor = if (txn.direction == Direction.DEBIT) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = LocalDate.ofEpochDay(txn.dateEpochDay).format(DATE_DISPLAY_FORMAT),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = signedAmount,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = amountColor,
-                )
-            }
-
-            Text(
-                text = txn.originalNarration,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BadgeLabel(channelDisplayName(txn.channel))
-                    if (txn.needsReview) {
-                        BadgeLabel("Review", highlight = true)
-                    }
-                    if (accountLabel.isNotBlank()) {
-                        BadgeLabel(accountLabel)
-                    }
-                }
-                Text(
-                    text = "Bal ${MoneyFormat.formatInrPaise(txn.closingBalancePaise)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ImportsScreen(
-    batches: List<ImportBatchEntity>,
-    accounts: List<AccountEntity>,
-    onImportClick: () -> Unit,
-    onUndoClick: (ImportBatchEntity) -> Unit,
-) {
-    val accountNames = remember(accounts) { accounts.associate { it.id to it.nickname } }
-
-    if (batches.isEmpty()) {
-        EmptyState(
-            title = "No imports yet",
-            subtitle = "Each imported statement is recorded here so you can verify counts and undo safely.",
-            actionLabel = "Import statement",
-            onAction = onImportClick,
-        )
-        return
-    }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item { Spacer(modifier = Modifier.height(6.dp)) }
-        items(items = batches, key = { it.id }) { batch ->
-            val start = LocalDate.ofEpochDay(batch.periodStartEpochDay).format(DATE_DISPLAY_FORMAT)
-            val end = LocalDate.ofEpochDay(batch.periodEndEpochDay).format(DATE_DISPLAY_FORMAT)
-            val accountName = accountNames[batch.accountId].orEmpty()
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = batch.fileName,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        BadgeLabel(
-                            text = if (batch.status == ImportBatchStatus.COMPLETED) "Active" else "Undone",
-                            highlight = batch.status == ImportBatchStatus.UNDONE,
-                        )
-                    }
-                    Text(
-                        text = "$accountName • $start – $end",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "${batch.newCount} new • ${batch.duplicateCount} duplicate • ${batch.ambiguousCount} review",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (batch.status == ImportBatchStatus.COMPLETED) {
-                        OutlinedButton(onClick = { onUndoClick(batch) }) {
-                            Text("Undo")
-                        }
-                    }
-                }
-            }
-        }
-        item { Spacer(modifier = Modifier.height(12.dp)) }
-    }
-}
-
-@Composable
-private fun AccountsScreen(
-    accounts: List<AccountEntity>,
-    onAddAccountClick: () -> Unit,
-) {
-    if (accounts.isEmpty()) {
-        EmptyState(
-            title = "No accounts added",
-            subtitle = "Add your HDFC savings, current, or salary account used for UPI.",
-            actionLabel = "Add account",
-            onAction = onAddAccountClick,
-        )
-        return
-    }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item { Spacer(modifier = Modifier.height(6.dp)) }
-        items(items = accounts, key = { it.id }) { account ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(text = account.nickname, style = MaterialTheme.typography.titleMedium)
-                    val digitsText = if (account.lastFourDigits.isNotBlank()) {
-                        "•••• ${account.lastFourDigits}"
-                    } else {
-                        "No digits saved"
-                    }
-                    Text(
-                        text = "${account.bankName} • ${account.accountType.name} • $digitsText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        item {
-            Spacer(modifier = Modifier.height(6.dp))
-            Button(
-                onClick = onAddAccountClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Add another account")
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
     }
 }
 
@@ -580,67 +426,4 @@ private fun SelectAccountDialog(
             }
         },
     )
-}
-
-@Composable
-private fun BadgeLabel(
-    text: String,
-    highlight: Boolean = false,
-) {
-    Surface(
-        color = if (highlight) {
-            MaterialTheme.colorScheme.tertiaryContainer
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        },
-        shape = MaterialTheme.shapes.small,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (highlight) {
-                MaterialTheme.colorScheme.onTertiaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            },
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
-    }
-}
-
-@Composable
-private fun EmptyState(
-    title: String,
-    subtitle: String,
-    actionLabel: String,
-    onAction: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(text = title, style = MaterialTheme.typography.titleLarge)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(onClick = onAction) {
-                Text(actionLabel)
-            }
-        }
-    }
-}
-
-private fun channelDisplayName(channel: PaymentChannel): String = when (channel) {
-    PaymentChannel.UPI -> "UPI"
-    PaymentChannel.UPI_AUTOPAY -> "UPI AutoPay"
-    PaymentChannel.AUTO_DEBIT -> "Auto-Debit"
-    PaymentChannel.OTHER -> "Other"
 }
