@@ -1,0 +1,73 @@
+# ---- Real bank statements & sensitive exports (NEVER commit these) ----
+statements/
+exports/
+backups/
+samples/real/
+*.pdf
+*.xls
+*.xlsx
+*.tsv
+*.csv
+*.bak
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.enc
+
+# Ignore plain text statement files anywhere by default,
+# while allowing our made-up test fixtures and repo documentation.
+*.txt
+!core/src/test/resources/*.txt
+!core/src/test/resources/**/*.txt
+!core/src/test/resources/*.csv
+!core/src/test/resources/**/*.csv
+!docs/**/*.txt
+
+# Explicitly ignore common HDFC download naming patterns even inside nested folders
+*AcctStatement*
+*Acct_Statement*
+*HDFC*Statement*
+*hdfc*statement*
+*Delimit*
+*OpTransactionHistory*
+
+# ---- Signing keys & secrets (NEVER commit these) ----
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+keystore.properties
+google-services.json
+
+# ---- Local machine & IDE config ----
+local.properties
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Gradle & Android build outputs ----
+.gradle/
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+lint-results*.html
+lint-results*.xml
+
+# ---- Kotlin & compiler caches ----
+.kotlin/
+hs_err_pid*
+replay_pid*
