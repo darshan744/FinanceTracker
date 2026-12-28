@@ -1,9 +1,12 @@
 package com.financetracker.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.financetracker.core.model.AliasType
+import com.financetracker.core.model.CategoryKind
 import com.financetracker.core.model.Direction
 import com.financetracker.core.model.PaymentChannel
 
@@ -63,6 +66,69 @@ data class ImportBatchEntity(
     val status: ImportBatchStatus,
 )
 
+@Entity(
+    tableName = "category",
+    indices = [
+        Index(value = ["name", "kind"], unique = true),
+    ],
+)
+data class CategoryEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val name: String,
+    val kind: CategoryKind,
+)
+
+@Entity(
+    tableName = "merchant",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["defaultCategoryId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [
+        Index(value = ["defaultCategoryId"]),
+        Index(value = ["mergedIntoMerchantId"]),
+    ],
+)
+data class MerchantEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val name: String,
+    val businessType: String,
+    val defaultCategoryId: Long?,
+    /** Non-null when this merchant has been merged into another merchant (enables Unmerge). */
+    val mergedIntoMerchantId: Long? = null,
+)
+
+@Entity(
+    tableName = "merchant_alias",
+    foreignKeys = [
+        ForeignKey(
+            entity = MerchantEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["merchantId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["merchantId"]),
+        Index(value = ["type", "value"], unique = true),
+    ],
+)
+data class MerchantAliasEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val merchantId: Long,
+    val type: AliasType,
+    val value: String,
+    /** Remembers original merchant before a merge so Unmerge restores aliases accurately. */
+    val previousMerchantId: Long? = null,
+)
+
 /**
  * Stored bank transaction.
  *
@@ -82,6 +148,7 @@ data class ImportBatchEntity(
     indices = [
         Index(value = ["accountId", "dateEpochDay"]),
         Index(value = ["accountId", "dateEpochDay", "amountPaise", "direction", "closingBalancePaise"]),
+        Index(value = ["merchantId"]),
     ],
 )
 data class TxnEntity(
@@ -97,6 +164,49 @@ data class TxnEntity(
     val closingBalancePaise: Long,
     val channel: PaymentChannel,
     val needsReview: Boolean = false,
+    val merchantId: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isMerchantManual: Boolean = false,
+    val extractedVpa: String? = null,
+    val extractedName: String? = null,
+    @ColumnInfo(defaultValue = "''")
+    val notes: String = "",
+)
+
+/**
+ * Category split allocation for a transaction.
+ *
+ * Every transaction has at least one row here (even when unsplit) so category
+ * analytics only ever needs one query path.
+ */
+@Entity(
+    tableName = "txn_split",
+    foreignKeys = [
+        ForeignKey(
+            entity = TxnEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["txnId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [
+        Index(value = ["txnId"]),
+        Index(value = ["categoryId"]),
+    ],
+)
+data class TxnSplitEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val txnId: Long,
+    val categoryId: Long?,
+    val amountPaise: Long,
+    val isManual: Boolean = false,
 )
 
 /**

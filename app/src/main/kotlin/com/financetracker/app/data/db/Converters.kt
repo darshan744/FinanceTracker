@@ -1,6 +1,8 @@
 package com.financetracker.app.data.db
 
 import androidx.room.TypeConverter
+import com.financetracker.core.model.AliasType
+import com.financetracker.core.model.CategoryKind
 import com.financetracker.core.model.Direction
 import com.financetracker.core.model.PaymentChannel
 
@@ -31,4 +33,16 @@ class Converters {
 
     @TypeConverter
     fun stringToBatchStatus(value: String): ImportBatchStatus = ImportBatchStatus.valueOf(value)
+
+    @TypeConverter
+    fun categoryKindToString(value: CategoryKind): String = value.name
+
+    @TypeConverter
+    fun stringToCategoryKind(value: String): CategoryKind = CategoryKind.valueOf(value)
+
+    @TypeConverter
+    fun aliasTypeToString(value: AliasType): String = value.name
+
+    @TypeConverter
+    fun stringToAliasType(value: String): AliasType = AliasType.valueOf(value)
 }
