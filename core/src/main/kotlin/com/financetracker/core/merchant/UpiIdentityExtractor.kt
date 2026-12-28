@@ -95,7 +95,8 @@ object UpiIdentityExtractor {
     }
 
     // Matches VPAs like `chaistall@okaxis`, `supermart@paytm`, `9876543210@ybl`
-    private val VPA_REGEX = Regex("""(?<![A-Za-z0-9._%+-])([A-Za-z0-9._-]+@[A-Za-z][A-Za-z0-9._-]{1,})""")
+    // Handles HDFC `-` and `/` delimiters on both sides without swallowing the IFSC suffix.
+    private val VPA_REGEX = Regex("""(?<![A-Za-z0-9._])([A-Za-z0-9._]+@[A-Za-z][A-Za-z0-9]{1,})(?![A-Za-z0-9])""")
     private val SEGMENT_SPLIT_REGEX = Regex("""[-/]+""")
     private val IFSC_REGEX = Regex("""^[A-Z]{4}0[A-Z0-9]{6}$""")
     private val PURE_DIGITS_REGEX = Regex("""^\d+$""")
