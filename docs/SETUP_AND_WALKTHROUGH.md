@@ -27,7 +27,7 @@ Aligned with [`docs/Design.md`](Design.md) and tailored to your workflow:
 
 | File | Purpose | What to notice |
 | --- | --- | --- |
-| [`.gitignore`](../.gitignore) | Blocks real statements, PDFs, CSVs, DBs, signing keys, and build outputs | Ignores `*.txt` everywhere, then un-ignores `!core/src/test/resources/**/*.txt` for made-up fixtures. Common HDFC download names (`*AcctStatement*`, `*Delimit*`, etc.) stay ignored even inside test resources. |
+| [`.gitignore`](../.gitignore) | Blocks real statements, PDFs, CSVs, DBs, signing keys, and build outputs | Ignores `*.txt` everywhere, then un-ignores `!core/src/test/resources/**/*.txt` for made-up fixtures. Common HDFC download names (`*AcctStatement*.*`, `*Delimit*.txt`, etc.) are scoped to data extensions and source files (`!*.kt`, `!*.kts`, etc.) are never ignored. |
 | [`settings.gradle.kts`](../settings.gradle.kts) | Declares project name and modules | `.kts` means **Kotlin Script** (Gradle's typed Kotlin DSL). `include(":core")` and `include(":app")` register both modules. |
 | [`build.gradle.kts`](../build.gradle.kts) | Root build file | Declares plugins once with `apply false` so `:core` and `:app` opt in using identical versions. |
 | [`gradle.properties`](../gradle.properties) | Gradle JVM & Android flags | Enables AndroidX, parallel builds, caching, official Kotlin code style, and non-transitive `R` classes. |
@@ -122,7 +122,7 @@ Implements `StatementParser` for HDFC comma- and tab-delimited text exports:
 
 | File | Triggers | What it does |
 | --- | --- | --- |
-| [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Push to `main`, PRs to `main`, manual run | Runs two parallel jobs: **(1)** `core-tests` (`:core:test`, prints full Markdown table to Job Summary, uploads HTML/XML test reports) and **(2)** `android-check-and-build` (`:app:lintDebug :app:assembleDebug`, uploads Lint reports and `app-debug.apk`). |
+| [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Push to `main`, PRs to `main`, manual run | Runs two sequential jobs: **(1)** `core-tests` (`:core:test`, prints full Markdown table to Job Summary, uploads HTML/XML test reports), then only if tests pass, **(2)** `android-check-and-build` (`:app:lintDebug :app:assembleDebug`, uploads Lint reports and `app-debug-apk` for 30 days). |
 | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | Tags matching `v*`, manual run (`debug` or `release`) | Re-runs tests & lint, builds APK (signed release if secrets are set; debug fallback on tags if not), uploads APK artifact, and publishes a GitHub Release when triggered by a `v*` tag. |
 
 ---
