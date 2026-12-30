@@ -14,8 +14,8 @@ import java.time.LocalDate
  * Shared, format-agnostic HDFC statement column matching, row validation,
  * integer-paise amount parsing, channel classification, and balance reconciliation.
  *
- * Reused by both [HdfcDelimitedParser] and [HdfcExcelParser] so validation rules
- * never drift between text and spreadsheet imports.
+ * Used by [HdfcStatementParser] for both text and spreadsheet imports, so
+ * validation rules are the same for every format.
  */
 internal object HdfcRowParser {
 
