@@ -18,6 +18,10 @@ kotlin {
 }
 
 dependencies {
+    // Statement file loading
+    implementation(libs.apache.commons.csv)
+    implementation(libs.apache.poi)
+    implementation(libs.apache.poi.ooxml)
     // JUnit 5 BOM keeps all JUnit artifact versions aligned
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
