@@ -63,6 +63,13 @@ private enum class AppTab(val label: String, val iconRes: Int) {
     MORE("More", R.drawable.ic_tune),
 }
 
+private val STATEMENT_MIME_TYPES = arrayOf(
+    "text/*",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/octet-stream",
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinanceApp(viewModel: FinanceViewModel) {
@@ -102,7 +109,7 @@ fun FinanceApp(viewModel: FinanceViewModel) {
             0 -> showAddAccountDialog = true
             1 -> {
                 pendingPickForAccountId = uiState.accounts.first().id
-                openDocumentLauncher.launch(arrayOf("text/*", "application/octet-stream"))
+                openDocumentLauncher.launch(STATEMENT_MIME_TYPES)
             }
             else -> showImportAccountPicker = true
         }
@@ -272,7 +279,7 @@ fun FinanceApp(viewModel: FinanceViewModel) {
             onSelect = { account ->
                 showImportAccountPicker = false
                 pendingPickForAccountId = account.id
-                openDocumentLauncher.launch(arrayOf("text/*", "application/octet-stream"))
+                openDocumentLauncher.launch(STATEMENT_MIME_TYPES)
             },
         )
     }

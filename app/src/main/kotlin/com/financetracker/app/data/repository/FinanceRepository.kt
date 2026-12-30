@@ -27,7 +27,7 @@ import com.financetracker.core.model.CategoryKind
 import com.financetracker.core.model.DefaultSeeds
 import com.financetracker.core.model.StatementParseResult
 import com.financetracker.core.model.StatementRowIssue
-import com.financetracker.core.parser.hdfc.HdfcDelimitedParser
+import com.financetracker.core.parser.hdfc.HdfcStatementParser
 import com.financetracker.core.split.SplitDraft
 import com.financetracker.core.split.SplitValidationResult
 import com.financetracker.core.split.SplitValidator
@@ -79,7 +79,7 @@ sealed interface SaveSplitsResult {
  */
 class FinanceRepository(
     private val database: FinanceTrackerDatabase,
-    private val parser: HdfcDelimitedParser = HdfcDelimitedParser(),
+    private val parser: HdfcStatementParser = HdfcStatementParser(),
     private val dedupeEngine: DedupeEngine = DedupeEngine(),
     private val merchantMatcher: MerchantMatcher = MerchantMatcher(),
 ) {
@@ -159,16 +159,7 @@ class FinanceRepository(
             return@withContext ImportOutcome.AlreadyImported(fileName)
         }
 
-        val content = rawBytes.toString(Charsets.UTF_8)
-        if (!parser.canParse(content)) {
-            return@withContext ImportOutcome.ParseFailure(
-                fileName = fileName,
-                reason = "File does not look like an HDFC delimited text statement.",
-                issues = emptyList(),
-            )
-        }
-
-        when (val parsed = parser.parse(content)) {
+        when (val parsed = parser.parse(rawBytes)) {
             is StatementParseResult.ParseFailure -> ImportOutcome.ParseFailure(
                 fileName = fileName,
                 reason = parsed.reason,

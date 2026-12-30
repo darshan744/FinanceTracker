@@ -22,6 +22,10 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    // Test-only: generates real binary .xls/.xlsx workbooks to cross-validate our zero-dep readers
+    testImplementation(libs.apache.poi)
+    testImplementation(libs.apache.poi.ooxml)
 }
 
 tasks.test {
