@@ -12,14 +12,17 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
 /**
- * Unit tests for [HdfcDelimitedParser] using only made-up sample statements.
+ * Unit tests for delimited files in [HdfcStatementParser] using only made-up sample statements.
  *
  * Notice backtick test names — Kotlin lets you write readable sentences
  * as test function names (supported cleanly by JUnit 5).
  */
-class HdfcDelimitedParserTest {
+class HdfcDelimitedImportTest {
 
-    private val parser = HdfcDelimitedParser()
+    private val parser = HdfcStatementParser()
+
+    private fun HdfcStatementParser.parse(text: String) = parse(text.toByteArray(Charsets.UTF_8))
+    private fun HdfcStatementParser.canParse(text: String) = canParse(text.toByteArray(Charsets.UTF_8))
 
     private fun readFixture(name: String): String {
         val stream = checkNotNull(javaClass.getResourceAsStream("/$name")) {
@@ -157,14 +160,14 @@ class HdfcDelimitedParserTest {
 
     @Test
     fun `parses Indian and international comma-grouped amounts into exact paise`() {
-        assertEquals(10_000_050L, parser.parseAmountToPaise("1,00,000.50", allowNegative = false))
-        assertEquals(10_000_050L, parser.parseAmountToPaise("100,000.50", allowNegative = false))
-        assertEquals(10_050L, parser.parseAmountToPaise("100.5", allowNegative = false))
-        assertEquals(10_000L, parser.parseAmountToPaise("100", allowNegative = false))
-        assertEquals(-50_025L, parser.parseAmountToPaise("-500.25", allowNegative = true))
-        assertNull(parser.parseAmountToPaise("-500.25", allowNegative = false))
-        assertNull(parser.parseAmountToPaise("12.345", allowNegative = false))
-        assertNull(parser.parseAmountToPaise("abc", allowNegative = false))
+        assertEquals(10_000_050L, HdfcRowParser.parseAmountToPaise("1,00,000.50", allowNegative = false))
+        assertEquals(10_000_050L, HdfcRowParser.parseAmountToPaise("100,000.50", allowNegative = false))
+        assertEquals(10_050L, HdfcRowParser.parseAmountToPaise("100.5", allowNegative = false))
+        assertEquals(10_000L, HdfcRowParser.parseAmountToPaise("100", allowNegative = false))
+        assertEquals(-50_025L, HdfcRowParser.parseAmountToPaise("-500.25", allowNegative = true))
+        assertNull(HdfcRowParser.parseAmountToPaise("-500.25", allowNegative = false))
+        assertNull(HdfcRowParser.parseAmountToPaise("12.345", allowNegative = false))
+        assertNull(HdfcRowParser.parseAmountToPaise("abc", allowNegative = false))
     }
 
     @Test
@@ -252,8 +255,7 @@ class HdfcDelimitedParserTest {
         """.trimIndent()
 
         val failure = assertInstanceOf(StatementParseResult.ParseFailure::class.java, parser.parse(sample))
-        assertEquals(2, failure.issues.single().lineNumber)
-        assertTrue(failure.issues.single().reason.contains("quote", ignoreCase = true))
+        assertTrue(failure.reason.contains("quote", ignoreCase = true))
     }
 
     @Test

@@ -21,9 +21,9 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
-class HdfcExcelParserTest {
+class HdfcExcelImportTest {
 
-    private val parser = HdfcExcelParser()
+    private val parser = HdfcStatementParser()
 
     @ParameterizedTest
     @ValueSource(strings = ["xlsx", "xls"])
@@ -283,7 +283,7 @@ class HdfcExcelParserTest {
     }
 
     @Test
-    fun `rejects unrelated Excel workbook, password-protected files, and non-Excel bytes`() {
+    fun `rejects unrelated Excel workbook, password-protected files, and empty input`() {
         val unrelated = createWorkbook("xlsx") { wb ->
             val s = wb.createSheet("Contacts")
             s.createRow(0).createCell(0).setCellValue("Name")
@@ -296,7 +296,6 @@ class HdfcExcelParserTest {
         assertTrue(unrelatedFailure.reason.contains("header", ignoreCase = true))
 
         assertFalse(parser.canParse(ByteArray(0)))
-        assertFalse(parser.canParse("Date,Narration,Value Dat,Debit Amount,Credit Amount,Chq/Ref Number,Closing Balance".toByteArray()))
 
         // Password-protected XLS
         val encryptedXls = try {

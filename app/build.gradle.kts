@@ -8,6 +8,15 @@ plugins {
 }
 
 android {
+    // Apache POI and its dependencies ship overlapping licence files.
+    packaging {
+        resources.excludes += setOf(
+            "META-INF/DEPENDENCIES",
+            "META-INF/LICENSE*",
+            "META-INF/NOTICE*",
+        )
+    }
+
     namespace = "com.financetracker.app"
     compileSdk = 35
 

@@ -40,12 +40,15 @@ class HdfcStatementParser : BinaryStatementParser {
 
     private fun findTable(bytes: ByteArray): Table? {
         if (bytes.isEmpty()) return null
-        if (isExcel(bytes)) return ExcelLoader.load(bytes).firstNotNullOfOrNull(::findHeader)
+        if (isExcel(bytes)) {
+            val format = if (bytes[0] == 'P'.code.toByte()) "Excel (.xlsx)" else "Excel (.xls)"
+            return ExcelLoader.load(bytes).firstNotNullOfOrNull { findHeader(it, format) }
+        }
 
         var failure: SheetLoadException? = null
         for (delimiter in listOf(',', '\t')) {
             try {
-                findHeader(CsvLoader.load(bytes, delimiter))?.let { return it }
+                findHeader(CsvLoader.load(bytes, delimiter), "Delimited Text")?.let { return it }
             } catch (e: SheetLoadException) {
                 failure = e
             }
@@ -61,11 +64,11 @@ class HdfcStatementParser : BinaryStatementParser {
     private fun startsWith(bytes: ByteArray, vararg signature: Int): Boolean =
         bytes.size >= signature.size && signature.indices.all { bytes[it] == signature[it].toByte() }
 
-    private fun findHeader(sheet: Sheet): Table? {
+    private fun findHeader(sheet: Sheet, format: String): Table? {
         sheet.rows.forEachIndexed { index, row ->
             val cells = row.cells.dropLastWhile { it.isBlank() }
             val columns = HdfcRowParser.matchHeaderColumns(cells)
-            if (columns != null) return Table(sheet, index, columns)
+            if (columns != null) return Table(sheet, index, columns, format)
         }
         return null
     }
@@ -114,8 +117,7 @@ class HdfcStatementParser : BinaryStatementParser {
             }
         }
 
-        val format = if (delimiter == null) "Excel" else "Delimited Text"
-        return HdfcRowParser.finalizeStatement(bankName, format, parsed, issues)
+        return HdfcRowParser.finalizeStatement(bankName, table.format, parsed, issues)
     }
 
     /** Text of a wrapped narration line, or null if [row] is a normal row. */
@@ -162,5 +164,6 @@ class HdfcStatementParser : BinaryStatementParser {
         val sheet: Sheet,
         val headerIndex: Int,
         val columns: HdfcRowParser.HeaderColumns,
+        val format: String,
     )
 }

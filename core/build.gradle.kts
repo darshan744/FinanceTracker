@@ -22,14 +22,11 @@ dependencies {
     implementation(libs.apache.commons.csv)
     implementation(libs.apache.poi)
     implementation(libs.apache.poi.ooxml)
+
     // JUnit 5 BOM keeps all JUnit artifact versions aligned
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
-
-    // Test-only: generates real binary .xls/.xlsx workbooks to cross-validate our zero-dep readers
-    testImplementation(libs.apache.poi)
-    testImplementation(libs.apache.poi.ooxml)
 }
 
 tasks.test {

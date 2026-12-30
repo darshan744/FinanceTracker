@@ -16,6 +16,7 @@ object ExcelLoader {
     private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
     fun load(bytes: ByteArray): List<Sheet> {
+        val type = if (bytes[0] == 'P'.code.toByte()) ".xlsx" else ".xls"
         try {
             WorkbookFactory.create(ByteArrayInputStream(bytes)).use { workbook ->
                 return (0 until workbook.numberOfSheets).map { index ->
@@ -30,11 +31,11 @@ object ExcelLoader {
             }
         } catch (e: EncryptedDocumentException) {
             throw SheetLoadException(
-                "This Excel file is password-protected. Please remove the password and try again.", e
+                "This $type file is password-protected. Please remove the password and try again.", e
             )
         } catch (e: Exception) {
             // POI reports damaged files with many different unchecked exceptions.
-            throw SheetLoadException("Could not read the Excel file. It may be damaged.", e)
+            throw SheetLoadException("Could not read the $type file. It may be damaged.", e)
         }
     }
 
@@ -47,9 +48,10 @@ object ExcelLoader {
                 if (DateUtil.isCellDateFormatted(cell)) {
                     cell.dateCellValue.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().format(DATE_FORMAT)
                 } else {
-                    // Plain digits: no "4.1E11" for references, at most 2 decimals for money.
+                    // Plain digits: no "4.1E11" for references. Six decimals removes floating-point
+                    // noise but keeps a real third decimal, so the amount check can reject it.
                     BigDecimal.valueOf(cell.numericCellValue)
-                        .setScale(2, RoundingMode.HALF_UP)
+                        .setScale(6, RoundingMode.HALF_UP)
                         .stripTrailingZeros()
                         .toPlainString()
                 }

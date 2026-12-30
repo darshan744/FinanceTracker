@@ -24,10 +24,10 @@ object CsvLoader {
                 return Sheet(rows, delimiter)
             }
         } catch (e: IOException) {
-            throw SheetLoadException("Could not read the text file: ${e.message}", e)
+            throw SheetLoadException("Could not read the text file (check for an unclosed quote): ${e.message}", e)
         } catch (e: RuntimeException) {
             // Iteration wraps read errors in an unchecked exception.
-            throw SheetLoadException("Could not read the text file: ${e.message}", e)
+            throw SheetLoadException("Could not read the text file (check for an unclosed quote): ${e.message}", e)
         }
     }
 }

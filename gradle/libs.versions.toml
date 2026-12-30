@@ -2,8 +2,6 @@
 agp = "8.9.1"
 kotlin = "2.1.20"
 ksp = "2.1.20-1.0.32"
-commonsCsv = "1.14.1"
-poi = "6.0.1"
 
 # AndroidX & Jetpack Compose (compatible with compileSdk 35 & Kotlin 2.1.20)
 coreKtx = "1.15.0"
@@ -16,9 +14,10 @@ room = "2.7.0"
 sqlcipher = "4.8.0"
 sqlite = "2.5.0"
 
-# Testing (pure Kotlin core module)
+# Testing and statement loading (pure Kotlin core module)
 junitBom = "5.11.4"
-
+poi = "6.0.1"
+commonsCsv = "1.14.1"
 
 [libraries]
 # AndroidX
@@ -50,8 +49,8 @@ junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform
 
 # Statement file loading (CSV, XLS, XLSX)
 apache-commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commonsCsv" }
-apache-poi = { module = "org.apache.poi:poi", version.ref = "poi" }
-apache-poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
+apache-poi = { group = "org.apache.poi", name = "poi", version.ref = "poi" }
+apache-poi-ooxml = { group = "org.apache.poi", name = "poi-ooxml", version.ref = "poi" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
